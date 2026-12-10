@@ -7,6 +7,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git jq unzip zip tar gnupg build-essential python3 \
     && rm -rf /var/lib/apt/lists/*
 
+# Trust extra CA certificates, for example the root of a TLS-inspecting proxy.
+# Put PEM files that end in .crt in certs/. See the README.
+COPY certs/ /usr/local/share/ca-certificates/extra/
+RUN update-ca-certificates
+# The runner's Node actions ignore the system store unless this variable points at it.
+ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+
 RUN useradd -m -s /bin/bash runner
 WORKDIR /home/runner/actions-runner
 

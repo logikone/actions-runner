@@ -1,6 +1,10 @@
 # Local supervisor config. It holds the GitHub PAT.
 supervisor.env
 
+# Site-specific CA certificates for the image. certs/.gitkeep keeps the directory.
+/certs/*
+!/certs/.gitkeep
+
 # Downloaded runner release and its extracted contents
 *.tar.gz
 /bin/

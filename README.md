@@ -144,10 +144,39 @@ to color the service logs. View them with `./svc.sh logs` or `less -R`.
 | `svc.sh`                 | Runs the supervisor as a launchd service.    |
 | `Dockerfile`             | The runner image.                            |
 | `entrypoint.sh`          | The container entrypoint.                    |
+| `certs/`                 | Extra CA certificates (`.crt` files).        |
 | `supervisor.env.example` | Example config. Copy it to `supervisor.env`. |
 
 Other files in a local checkout come from an unpacked macOS runner release or from the runner itself.
 Git ignores them. See `.gitignore`.
+
+## Behind a TLS-inspecting proxy
+
+If the image build fails with `SSL certificate problem: self-signed certificate in certificate chain`, a
+proxy on your network replaces the certificates of HTTPS sites. The container does not trust the root
+certificate of that proxy. Add the certificate to the image:
+
+1. Find the issuer of the certificate that your network serves for github.com:
+
+   ```bash
+   openssl s_client -connect github.com:443 -showcerts </dev/null 2>/dev/null | grep -E '^ *(s|i):'
+   ```
+
+   If the issuer is a public CA such as Sectigo or DigiCert, the proxy does not touch your host. Run the
+   same check from a container, because the container network can differ from the host network.
+2. Export the root certificate from the macOS keychain as PEM. Replace `<name>` with the name of the
+   root:
+
+   ```bash
+   security find-certificate -a -c "<name>" -p /Library/Keychains/System.keychain > certs/corp-ca.crt
+   ```
+
+   The file name must end in `.crt`. Ask your IT team for the file if the keychain does not hold it.
+3. Rebuild the image: `./supervisor.sh build`.
+
+The `Dockerfile` copies every `certs/*.crt` file into the system trust store. It also sets
+`NODE_EXTRA_CA_CERTS`, so the Node actions in your jobs trust the same certificates. Git ignores the
+files in `certs/`.
 
 ## Security
 

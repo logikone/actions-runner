@@ -7,8 +7,8 @@ Guidance for AI coding agents that work in this repo.
 A Bash supervisor that keeps N ephemeral GitHub Actions runner containers alive. See `README.md` for
 usage and configuration.
 
-The repo tracks seven files: `supervisor.sh`, `svc.sh`, `Dockerfile`, `entrypoint.sh`,
-`supervisor.env.example`, `.dockerignore`, and `.gitignore`. Docs are `README.md` and this file.
+The repo tracks eight files: `supervisor.sh`, `svc.sh`, `Dockerfile`, `entrypoint.sh`,
+`supervisor.env.example`, `.dockerignore`, `.gitignore`, and `certs/.gitkeep`. Docs are `README.md` and this file.
 
 `svc.sh` is this repo's own launchd wrapper for `supervisor.sh`. It is not the `svc.sh` that the
 GitHub runner generates. A local checkout can still hold the runner's version until you replace it.
@@ -21,6 +21,7 @@ these files. Do not edit, delete, or commit them:
 - `bin/`, `externals/`, `config.sh`, `env.sh`, `run.sh`, `run-helper.*`, `safe_sleep.sh`
 - `runsvc.sh`, `.path`, `.env`, `.runner`, `.credentials*`
 - `_diag/`, `_work/`, and any `*.tar.gz`
+- `certs/*.crt`, which hold site-specific CA certificates. Never commit them.
 - `supervisor.env`, which holds a real PAT. Never read it into output, and never commit it.
 
 Before you add a new file, check `git check-ignore -v <path>`. If the path is ignored on purpose, do not
