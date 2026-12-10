@@ -49,6 +49,37 @@ them, and removes its offline runners from GitHub.
 | `./supervisor.sh status` | List the containers of this supervisor and their status.                    |
 | `./supervisor.sh clean`  | Remove the containers of this supervisor and its offline runners on GitHub. |
 
+## Run as a service
+
+`svc.sh` runs the supervisor as a launchd user agent on macOS. It works like the `svc.sh` that ships with
+the GitHub runner. Create `supervisor.env` first, then run:
+
+```bash
+./svc.sh install
+./svc.sh start
+```
+
+| Command                | Action                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `./svc.sh install`     | Write the launch agent plist. It does not start the service.                             |
+| `./svc.sh uninstall`   | Stop the service and delete the plist.                                                   |
+| `./svc.sh start`       | Load the service and start it. It fails if the service is disabled.                      |
+| `./svc.sh stop`        | Unload the service. The supervisor stops its containers and removes its runners.         |
+| `./svc.sh restart`     | Run `stop`, then `start`.                                                                |
+| `./svc.sh status`      | Show the install, enable, and run state, then the containers. Exit code: 0 running, 3 stopped, 4 not installed. |
+| `./svc.sh enable`      | Let launchd start the service at login.                                                  |
+| `./svc.sh disable`     | Stop launchd from starting the service at login. A running service keeps running.        |
+| `./svc.sh logs`        | Follow the service logs.                                                                 |
+
+- The service label is `local.gha-supervisor.<RUNNER_NAME_PREFIX>`. Each supervisor instance gets its
+  own service.
+- launchd restarts the supervisor if it exits, at most once every 30 seconds.
+- The supervisor needs a logged-in user session, because the agent runs in your `gui` domain. Docker
+  must also be running.
+- Logs go to `~/Library/Logs/<label>/`.
+- Run `./svc.sh uninstall` and `./svc.sh install` again after you change `RUNNER_NAME_PREFIX` or move
+  the repo.
+
 ## Configuration
 
 The supervisor reads `supervisor.env` from the repo root. A value in that file overrides the same
@@ -96,6 +127,7 @@ variable in your shell. `supervisor.env.example` documents every key.
 | File                     | Purpose                                      |
 | ------------------------ | -------------------------------------------- |
 | `supervisor.sh`          | The supervisor.                              |
+| `svc.sh`                 | Runs the supervisor as a launchd service.    |
 | `Dockerfile`             | The runner image.                            |
 | `entrypoint.sh`          | The container entrypoint.                    |
 | `supervisor.env.example` | Example config. Copy it to `supervisor.env`. |
