@@ -1,0 +1,36 @@
+# Local supervisor config. It holds the GitHub PAT.
+supervisor.env
+
+# Downloaded runner release and its extracted contents
+*.tar.gz
+/bin/
+/externals/
+/config.sh
+/env.sh
+/run.sh
+/run-helper.sh
+/run-helper.sh.template
+/run-helper.cmd.template
+/safe_sleep.sh
+
+# Files that config.sh and svc.sh generate on this host
+/runsvc.sh
+/svc.sh
+/.path
+/.env
+/.runner
+/.credentials
+/.credentials_rsaparams
+/.service
+
+# Runner logs and job workspace
+/_diag/
+/_work/
+
+# Claude Code local state
+/.claude/.cc-writes
+/.claude/settings.local.json
+/.claude/worktrees/
+
+# macOS
+.DS_Store
