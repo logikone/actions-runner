@@ -1,0 +1,110 @@
+# actions-runner
+
+A supervisor that keeps a fixed number of ephemeral GitHub Actions runners alive in Docker containers on
+your machine.
+
+Each container registers one runner, runs one job, and exits. The supervisor then starts a fresh
+container. Every job runs in a clean environment, and a crashed job cannot leave state for the next job.
+
+## Requirements
+
+- Bash 3.2 or later (the macOS default works)
+- Docker, with a reachable daemon
+- `curl` and `jq`
+- A GitHub personal access token (PAT) with permission to manage self-hosted runners
+
+## Quick start
+
+1. Copy the example config and fill it in:
+
+   ```bash
+   cp supervisor.env.example supervisor.env
+   ```
+
+2. Set `GITHUB_URL` and `GITHUB_PAT` in `supervisor.env`.
+3. Start the supervisor:
+
+   ```bash
+   ./supervisor.sh run
+   ```
+
+   The first run builds the image if it does not exist.
+4. Target the runners from a workflow:
+
+   ```yaml
+   runs-on: [self-hosted, docker-local]
+   ```
+
+   Use the value of `RUNNER_LABELS` if you changed it.
+
+Press Ctrl+C to stop. The supervisor stops its containers, waits up to `SHUTDOWN_GRACE` seconds for
+them, and removes its offline runners from GitHub.
+
+## Commands
+
+| Command                  | Action                                                                      |
+| ------------------------ | --------------------------------------------------------------------------- |
+| `./supervisor.sh run`    | Keep `RUNNER_COUNT` runner containers alive. This is the default command.   |
+| `./supervisor.sh build`  | Build the runner image.                                                     |
+| `./supervisor.sh status` | List the containers of this supervisor and their status.                    |
+| `./supervisor.sh clean`  | Remove the containers of this supervisor and its offline runners on GitHub. |
+
+## Configuration
+
+The supervisor reads `supervisor.env` from the repo root. A value in that file overrides the same
+variable in your shell. `supervisor.env.example` documents every key.
+
+| Variable             | Default                    | Purpose                                                          |
+| -------------------- | -------------------------- | ---------------------------------------------------------------- |
+| `GITHUB_URL`         | none (required)            | Org URL or repo URL. The path decides the runner scope.          |
+| `GITHUB_PAT`         | none (required)            | Token that registers and removes runners.                        |
+| `RUNNER_COUNT`       | `2`                        | Number of containers to keep alive.                              |
+| `RUNNER_LABELS`      | `docker-local`             | Comma-separated runner labels.                                   |
+| `RUNNER_GROUP`       | empty                      | Runner group. Org scope only.                                    |
+| `RUNNER_NAME_PREFIX` | `local`                    | Name prefix. It must be unique for each supervisor instance.     |
+| `RUNNER_IMAGE`       | `gh-runner-local:latest`   | Image tag to build and run.                                      |
+| `RUNNER_VERSION`     | latest release             | Runner version for the image build.                              |
+| `POLL_INTERVAL`      | `5`                        | Seconds between checks.                                          |
+| `SHUTDOWN_GRACE`     | `60`                       | Seconds that containers get to stop on shutdown.                 |
+| `MAX_BACKOFF`        | `300`                      | Longest wait, in seconds, after repeated failures.               |
+| `DOCKER_RUN_ARGS`    | empty                      | Extra `docker run` flags, for example `--cpus 4 --memory 8g`.    |
+| `GITHUB_API_URL`     | `https://api.github.com`   | API base URL. Change it for GitHub Enterprise Server.            |
+
+### Token scope
+
+- Repo runners: a fine-grained PAT with "Administration: read/write" on the repo, or a classic PAT with
+  the `repo` scope.
+- Org runners: a fine-grained PAT with "Self-hosted runners: read/write" on the org, or a classic PAT
+  with the `admin:org` scope.
+
+## How it works
+
+- `supervisor.sh` loops. It removes exited containers, counts the live ones, and starts new containers
+  until the count equals `RUNNER_COUNT`.
+- For each new container, it requests a short-lived registration token from the GitHub API and passes it
+  in as an environment variable.
+- `entrypoint.sh` runs in the container. It registers an ephemeral runner with `config.sh` and runs
+  `run.sh`. The runner takes one job and exits.
+- After repeated failures, the supervisor waits longer between attempts, up to `MAX_BACKOFF`.
+- The supervisor labels its containers with `gha-supervisor=<RUNNER_NAME_PREFIX>`. It manages only
+  containers with that label.
+- The `Dockerfile` builds an Ubuntu 24.04 image that holds the Linux runner for the host architecture
+  (`amd64` or `arm64`).
+
+## Files in this repo
+
+| File                     | Purpose                                      |
+| ------------------------ | -------------------------------------------- |
+| `supervisor.sh`          | The supervisor.                              |
+| `Dockerfile`             | The runner image.                            |
+| `entrypoint.sh`          | The container entrypoint.                    |
+| `supervisor.env.example` | Example config. Copy it to `supervisor.env`. |
+
+Other files in a local checkout come from an unpacked macOS runner release or from the runner itself.
+Git ignores them. See `.gitignore`.
+
+## Security
+
+- `supervisor.env` holds your PAT. Git ignores it. Never commit it.
+- Self-hosted runners run workflow code on your machine. Use them with private repos or trusted
+  workflows only. A fork pull request on a public repo can run arbitrary code in a container.
