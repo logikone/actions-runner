@@ -74,11 +74,32 @@ reg_token() {
   api POST "$SCOPE/actions/runners/registration-token" | jq -er .token
 }
 
+# Print the latest actions/runner version. The release lives on github.com, not on a GHES host.
+# Unauthenticated calls share a 60-per-hour limit for each IP address, so send the PAT when we can.
+latest_runner_version() {
+  local url=https://api.github.com/repos/actions/runner/releases/latest
+  local -a auth=()
+  # Send the PAT to api.github.com only. GITHUB_API_URL can name another host.
+  if [ -n "${GITHUB_PAT:-}" ] && [ "$GITHUB_API_URL" = "https://api.github.com" ]; then
+    auth=(-H "Authorization: Bearer $GITHUB_PAT")
+  fi
+  local reply code body
+  reply=$(curl -sSL ${auth[@]+"${auth[@]}"} -H "Accept: application/vnd.github+json" \
+            -w '\n%{http_code}' "$url") || die "cannot reach $url"
+  code=${reply##*$'\n'}
+  body=${reply%$'\n'*}
+  case "$code" in
+    200) printf '%s' "$body" | jq -er .tag_name | sed 's/^v//' ;;
+    401) die "GitHub rejected GITHUB_PAT (HTTP 401); fix it or set RUNNER_VERSION to skip the lookup" ;;
+    403|429) die "GitHub API rate limit likely hit (HTTP $code); set GITHUB_PAT in supervisor.env or set RUNNER_VERSION to skip the lookup" ;;
+    *) die "cannot resolve runner version (HTTP $code); set RUNNER_VERSION to skip the lookup" ;;
+  esac
+}
+
 build_image() {
   local v="$RUNNER_VERSION"
   if [ -z "$v" ]; then
-    v=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest \
-        | jq -er .tag_name | sed 's/^v//') || die "cannot resolve runner version"
+    v=$(latest_runner_version) || exit 1
   fi
   log "building $RUNNER_IMAGE (runner $v)"
   docker build --build-arg "RUNNER_VERSION=$v" -t "$RUNNER_IMAGE" . || die "build failed"
