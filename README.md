@@ -94,13 +94,19 @@ variable in your shell. `supervisor.env.example` documents every key.
 | `RUNNER_GROUP`       | empty                      | Runner group. Org scope only.                                    |
 | `RUNNER_NAME_PREFIX` | `local`                    | Name prefix. It must be unique for each supervisor instance.     |
 | `RUNNER_IMAGE`       | `gh-runner-local:latest`   | Image tag to build and run.                                      |
-| `RUNNER_VERSION`     | latest release             | Runner version for the image build.                              |
+| `RUNNER_VERSION`     | latest release             | Runner version for the image build. Set it to skip the lookup.   |
 | `POLL_INTERVAL`      | `5`                        | Seconds between checks.                                          |
 | `SHUTDOWN_GRACE`     | `60`                       | Seconds that containers get to stop on shutdown.                 |
 | `MAX_BACKOFF`        | `300`                      | Longest wait, in seconds, after repeated failures.               |
 | `DOCKER_RUN_ARGS`    | empty                      | Extra `docker run` flags, for example `--cpus 4 --memory 8g`.    |
 | `GITHUB_API_URL`     | `https://api.github.com`   | API base URL. Change it for GitHub Enterprise Server.            |
 | `SUPERVISOR_COLOR`   | `auto`                     | `auto`, `always`, or `never`. Controls color in supervisor logs. |
+
+### Version lookup
+
+`./supervisor.sh build` asks the GitHub API for the latest runner release. It sends `GITHUB_PAT` for that call
+when `GITHUB_API_URL` is `https://api.github.com`, which avoids the low limit for unauthenticated calls. If
+the call still fails, set `RUNNER_VERSION` to skip it.
 
 ### Log color
 
