@@ -24,8 +24,29 @@ DOCKER_RUN_ARGS=${DOCKER_RUN_ARGS:-}
 
 LABEL="gha-supervisor=${RUNNER_NAME_PREFIX}"
 
-log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" >&2; }
-die() { log "ERROR: $*"; exit 1; }
+# Color log lines on a terminal. NO_COLOR turns color off.
+# SUPERVISOR_COLOR=always|never overrides the terminal check.
+case "${SUPERVISOR_COLOR:-auto}" in
+  always) use_color=1 ;;
+  never)  use_color= ;;
+  *)      if [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; then use_color=1; else use_color=; fi ;;
+esac
+if [ -n "$use_color" ]; then
+  C_DIM=$'\033[2m'; C_RED=$'\033[31m'; C_GREEN=$'\033[32m'
+  C_YELLOW=$'\033[33m'; C_CYAN=$'\033[36m'; C_RESET=$'\033[0m'
+else
+  C_DIM=; C_RED=; C_GREEN=; C_YELLOW=; C_CYAN=; C_RESET=
+fi
+
+_log() { # _log COLOR MESSAGE...
+  local color=$1; shift
+  printf '%s%s%s %s%s%s\n' "$C_DIM" "$(date '+%H:%M:%S')" "$C_RESET" "$color" "$*" "$C_RESET" >&2
+}
+log()  { _log "$C_CYAN" "$@"; }    # info
+ok()   { _log "$C_GREEN" "$@"; }   # success
+warn() { _log "$C_YELLOW" "$@"; }  # recoverable problem or shutdown
+err()  { _log "$C_RED" "$@"; }     # failure
+die()  { err "ERROR: $*"; exit 1; }
 
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1"; }
 need docker; need curl; need jq
@@ -80,15 +101,15 @@ prune_runners() {
 
 spawn() {
   local token name
-  token=$(reg_token) || { log "token request failed"; return 1; }
+  token=$(reg_token) || { err "token request failed"; return 1; }
   name="${RUNNER_NAME_PREFIX}-$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 8)"
   # shellcheck disable=SC2086
   docker run -d --init --name "$name" --label "$LABEL" \
     -e GHR_URL="$GITHUB_URL" -e GHR_TOKEN="$token" -e GHR_NAME="$name" \
     -e GHR_LABELS="$RUNNER_LABELS" -e GHR_GROUP="$RUNNER_GROUP" \
     $DOCKER_RUN_ARGS "$RUNNER_IMAGE" >/dev/null \
-    || { log "docker run failed"; return 1; }
-  log "started $name"
+    || { err "docker run failed"; return 1; }
+  ok "started $name"
 }
 
 reap() { # remove exited containers; returns 1 if any exited non-zero
@@ -97,10 +118,10 @@ reap() { # remove exited containers; returns 1 if any exited non-zero
     code=$(docker inspect -f '{{.State.ExitCode}}' "$n" 2>/dev/null || echo 1)
     if [ "$code" != "0" ]; then
       bad=1
-      log "$n exited with code $code; last logs:"
+      err "$n exited with code $code; last logs:"
       docker logs --tail 20 "$n" 2>&1 | sed 's/^/    /' >&2
     else
-      log "$n finished"
+      ok "$n finished"
     fi
     docker rm "$n" >/dev/null 2>&1
   done
@@ -109,7 +130,7 @@ reap() { # remove exited containers; returns 1 if any exited non-zero
 
 shutdown() {
   trap - INT TERM
-  log "shutting down; stopping runners (grace ${SHUTDOWN_GRACE}s)"
+  warn "shutting down; stopping runners (grace ${SHUTDOWN_GRACE}s)"
   local n; n=$(docker ps -aq --filter "label=$LABEL")
   if [ -n "$n" ]; then
     docker stop -t "$SHUTDOWN_GRACE" $n >/dev/null 2>&1
@@ -143,7 +164,7 @@ cmd_run() {
     if [ "$fails" -gt 0 ]; then
       delay=$((POLL_INTERVAL * (1 << (fails > 6 ? 6 : fails))))
       [ "$delay" -gt "$MAX_BACKOFF" ] && delay=$MAX_BACKOFF
-      log "failures=$fails, backing off ${delay}s"
+      warn "failures=$fails, backing off ${delay}s"
     fi
     sleep "$delay" & wait $!
   done

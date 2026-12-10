@@ -100,6 +100,14 @@ variable in your shell. `supervisor.env.example` documents every key.
 | `MAX_BACKOFF`        | `300`                      | Longest wait, in seconds, after repeated failures.               |
 | `DOCKER_RUN_ARGS`    | empty                      | Extra `docker run` flags, for example `--cpus 4 --memory 8g`.    |
 | `GITHUB_API_URL`     | `https://api.github.com`   | API base URL. Change it for GitHub Enterprise Server.            |
+| `SUPERVISOR_COLOR`   | `auto`                     | `auto`, `always`, or `never`. Controls color in supervisor logs. |
+
+### Log color
+
+Both scripts color their output on a terminal. Green marks success, yellow marks a warning or shutdown,
+red marks a failure, and cyan marks information. Set `NO_COLOR` to turn color off. Output sent to a file
+or pipe has no color, so the service logs stay plain. Set `SUPERVISOR_COLOR=always` in `supervisor.env`
+to color the service logs. View them with `./svc.sh logs` or `less -R`.
 
 ### Token scope
 
