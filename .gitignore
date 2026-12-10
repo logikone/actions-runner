@@ -13,9 +13,9 @@ supervisor.env
 /run-helper.cmd.template
 /safe_sleep.sh
 
-# Files that config.sh and svc.sh generate on this host
+# Files that the runner's config.sh generates on this host.
+# svc.sh is not listed: this repo tracks its own svc.sh.
 /runsvc.sh
-/svc.sh
 /.path
 /.env
 /.runner

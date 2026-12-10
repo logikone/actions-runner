@@ -7,8 +7,11 @@ Guidance for AI coding agents that work in this repo.
 A Bash supervisor that keeps N ephemeral GitHub Actions runner containers alive. See `README.md` for
 usage and configuration.
 
-The repo tracks six files: `supervisor.sh`, `Dockerfile`, `entrypoint.sh`, `supervisor.env.example`,
-`.dockerignore`, and `.gitignore`. Docs are `README.md` and this file.
+The repo tracks seven files: `supervisor.sh`, `svc.sh`, `Dockerfile`, `entrypoint.sh`,
+`supervisor.env.example`, `.dockerignore`, and `.gitignore`. Docs are `README.md` and this file.
+
+`svc.sh` is this repo's own launchd wrapper for `supervisor.sh`. It is not the `svc.sh` that the
+GitHub runner generates. A local checkout can still hold the runner's version until you replace it.
 
 ## Do not touch
 
@@ -16,7 +19,7 @@ The working directory of a local checkout can also hold an unpacked macOS runner
 these files. Do not edit, delete, or commit them:
 
 - `bin/`, `externals/`, `config.sh`, `env.sh`, `run.sh`, `run-helper.*`, `safe_sleep.sh`
-- `runsvc.sh`, `svc.sh`, `.path`, `.env`, `.runner`, `.credentials*`
+- `runsvc.sh`, `.path`, `.env`, `.runner`, `.credentials*`
 - `_diag/`, `_work/`, and any `*.tar.gz`
 - `supervisor.env`, which holds a real PAT. Never read it into output, and never commit it.
 
@@ -47,6 +50,7 @@ No test suite exists. Run these checks:
 bash -n supervisor.sh entrypoint.sh
 shellcheck supervisor.sh entrypoint.sh
 ./supervisor.sh bogus          # must print usage and exit 2
+./svc.sh bogus                 # must print usage and exit 2
 ./supervisor.sh build          # builds the image; needs Docker and network access
 ```
 
@@ -54,7 +58,9 @@ shellcheck supervisor.sh entrypoint.sh
 lists. Do not add new findings. Fix the known ones only when the user asks.
 
 `./supervisor.sh run` and `clean` call the GitHub API and change runners on the real org or repo. Run
-them only when the user asks.
+them only when the user asks. The `svc.sh` commands `start`, `restart`, `stop`, and `uninstall` do the
+same through launchd. To test `svc.sh install`, set `HOME` to a temporary directory first, so the test
+writes no plist to the real `~/Library/LaunchAgents`.
 
 ## Commits and PRs
 
